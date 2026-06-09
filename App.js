@@ -7,25 +7,76 @@ const STORAGE_KEY = 'babyTimelineEntries';
 
 const ALBUMS = [
   {
-    id: 'moonlight',
-    title: '月光记录册',
-    subtitle: '柔和暖色调，简约留白，温柔记录每一个瞬间。',
-    accent: '#c68fff',
-    background: '#f9eefb',
+    id: 'minimalist',
+    title: '简约风格',
+    subtitle: '简洁大气、简洁明亮',
+    accent: '#5a5a5a',
+    background: '#f5f5f5',
+    layoutType: 'minimalist', // 清爽简约布局
   },
   {
-    id: 'forest',
-    title: '森林日记本',
-    subtitle: '自然木质感，温润配色，让成长更有仪式感。',
-    accent: '#7ca87d',
-    background: '#eef6f0',
+    id: 'literary',
+    title: '文艺风格',
+    subtitle: '清新文艺、古色古韵',
+    accent: '#9b8b7e',
+    background: '#faf6f3',
+    layoutType: 'literary',
   },
   {
-    id: 'cloud',
-    title: '云朵相册',
-    subtitle: '轻盈梦幻风，柔雅圆角与温馨布局。',
-    accent: '#6a9bdc',
-    background: '#e9f5ff',
+    id: 'golden',
+    title: '时尚金黄风',
+    subtitle: '时尚气质、重点突出',
+    accent: '#d4a574',
+    background: '#fffbf0',
+    layoutType: 'golden',
+  },
+  {
+    id: 'cream',
+    title: '淡奶油风',
+    subtitle: '淡奶油色、温柔明朗',
+    accent: '#e8c9b0',
+    background: '#fffef9',
+    layoutType: 'cream',
+  },
+  {
+    id: 'retro',
+    title: '复古相册风',
+    subtitle: '复古典雅、古色古韵',
+    accent: '#6b4423',
+    background: '#f2e8d8',
+    layoutType: 'retro',
+  },
+  {
+    id: 'natural',
+    title: '清新自然风',
+    subtitle: '清新自然、高级质感',
+    accent: '#7a9b7f',
+    background: '#f0f5f1',
+    layoutType: 'natural',
+  },
+  {
+    id: 'handmade',
+    title: '创意手账风',
+    subtitle: '手账风格、创意精致',
+    accent: '#c97c5c',
+    background: '#fff8f5',
+    layoutType: 'handmade',
+  },
+  {
+    id: 'fullscreen',
+    title: '全屏浏览式',
+    subtitle: '全屏浏览、大气展示',
+    accent: '#2a2a2a',
+    background: '#ffffff',
+    layoutType: 'fullscreen',
+  },
+  {
+    id: '3dflip',
+    title: '3D翻书效果',
+    subtitle: '3D翻页、灵动呈现',
+    accent: '#8b7355',
+    background: '#faf5ef',
+    layoutType: '3dflip',
   },
 ];
 
@@ -182,30 +233,65 @@ export default function App() {
   // Home Screen
   if (currentScreen === 'home') {
     return (
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        <View style={[styles.topBar, { paddingHorizontal: 20 }]}> 
-          <Text style={styles.heading}>宝宝相册</Text>
+      <ScrollView style={styles.container} contentContainerStyle={styles.homeContent}>
+        <View style={styles.homeHeader}>
+          <Text style={styles.homeTitle}>电子相册</Text>
+          <Text style={styles.homeSubtitle}>挑选一个温馨相册样式，开启宝宝成长记录。</Text>
         </View>
 
-        <Text style={styles.homeSubtitle}>挑选一个温馨相册样式，开启宝宝成长记录。</Text>
-
-        {ALBUMS.map((album) => (
-          <TouchableOpacity key={album.id} style={[styles.albumCard, { backgroundColor: album.background }]} onPress={() => openAlbumPreview(album.id)}>
-            <View style={[styles.albumImage, { backgroundColor: album.accent + '22' }]}>
-              <Text style={[styles.albumImageLabel, { color: album.accent }]}>封面</Text>
-            </View>
-            <View style={styles.albumText}>
-              <Text style={[styles.albumTitle, { color: album.accent }]}>{album.title}</Text>
-              <Text style={styles.albumDescription}>{album.subtitle}</Text>
-            </View>
-          </TouchableOpacity>
-        ))}
+        <View style={styles.albumGridContainer}>
+          {ALBUMS.map((album, index) => (
+            <TouchableOpacity 
+              key={album.id} 
+              style={[styles.albumGridItem, { backgroundColor: album.background, borderColor: album.accent }]}
+              onPress={() => openAlbumPreview(album.id)}
+            >
+              <View style={[styles.albumGridPreview, { backgroundColor: album.accent + '15' }]}>
+                <Text style={[styles.albumGridNumber, { color: album.accent }]}>
+                  {String(index + 1).padStart(2, '0')}
+                </Text>
+              </View>
+              <View style={styles.albumGridInfo}>
+                <Text style={[styles.albumGridTitle, { color: album.accent }]}>{album.title}</Text>
+                <Text style={styles.albumGridSubtitle}>{album.subtitle}</Text>
+              </View>
+              <TouchableOpacity 
+                style={[styles.albumGridPlayButton, { backgroundColor: album.accent }]}
+                onPress={() => openAlbumPreview(album.id)}
+              >
+                <Text style={styles.albumGridPlayIcon}>▶</Text>
+              </TouchableOpacity>
+            </TouchableOpacity>
+          ))}
+        </View>
       </ScrollView>
     );
   }
 
   if (currentScreen === 'preview') {
     const album = ALBUMS.find((item) => item.id === selectedAlbum) || ALBUMS[0];
+    
+    // 按日期排序的条目
+    const albumEntries = sortEntriesByDate(entries);
+    
+    // 根据样式决定每页显示的照片数量
+    const photosPerPage = {
+      minimalist: 1,
+      literary: 2,
+      golden: 1,
+      cream: 3,
+      retro: 2,
+      natural: 3,
+      handmade: 2,
+      fullscreen: 1,
+      '3dflip': 2,
+    }[album.layoutType] || 2;
+
+    // 分页逻辑：将照片分成多个页面
+    const pages = [];
+    for (let i = 0; i < albumEntries.length; i += photosPerPage) {
+      pages.push(albumEntries.slice(i, i + photosPerPage));
+    }
 
     return (
       <View style={styles.container}>
@@ -213,45 +299,57 @@ export default function App() {
           <TouchableOpacity onPress={goHome} style={styles.backButton}>
             <Text style={styles.backButtonText}>←</Text>
           </TouchableOpacity>
-          <Text style={styles.heading}>{album.title} 预览</Text>
+          <Text style={styles.heading}>{album.title}</Text>
           <View style={{ width: 36 }} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={[styles.previewCard, { backgroundColor: album.background }]}> 
+        <ScrollView contentContainerStyle={styles.previewContent}>
+          <View style={[styles.previewCard, { backgroundColor: album.background }]}>
+            {/* 相册封面 */}
             <View style={styles.previewBookWrapper}>
-              <View style={[styles.previewCover, { backgroundColor: album.accent, shadowColor: album.accent }]}> 
-                <Text style={styles.previewCoverLabel}>相册封面</Text>
+              <View style={[styles.previewCover, { backgroundColor: album.accent, shadowColor: album.accent }]}>
+                <Text style={styles.previewCoverLabel}>相册</Text>
                 <Text style={styles.previewCoverTitle}>{album.title}</Text>
-                <Text style={styles.previewCoverSubtitle}>宝宝成长记</Text>
+                <Text style={styles.previewCoverSubtitle}>宝宝成长</Text>
               </View>
-              <View style={styles.previewPages}>
-                <View style={[styles.previewPage, { borderColor: album.accent + '66' }]}> 
-                  <Text style={[styles.previewPageHeading, { color: album.accent }]}>第1页</Text>
-                  <Text style={styles.previewPageText}>2026年06月09日 · 第一次相拥</Text>
-                  <Text style={styles.previewPageNote}>温柔的文字与留白结合，呈现真实相册内页的纸张质感。</Text>
-                </View>
-                <View style={[styles.previewPage, { borderColor: album.accent + '66', backgroundColor: '#ffffff' }]}> 
-                  <Text style={[styles.previewPageHeading, { color: album.accent }]}>第2页</Text>
-                  <Text style={styles.previewPageText}>小脚丫、暖阳午后、宝宝第一次微笑。</Text>
-                  <Text style={styles.previewPageNote}>内页设计简约且层次分明，适合记录每一个温馨瞬间。</Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.previewDetails}>
-              <Text style={styles.previewSectionTitle}>真实相册质感</Text>
-              <Text style={styles.previewText}>封面与内页双重展示，模拟相册翻阅体验，整体风格简洁大方，温馨而有质感。</Text>
-              <View style={styles.previewBadgeRow}>
-                <View style={[styles.previewBadge, { backgroundColor: album.accent + '22' }]}> 
-                  <Text style={[styles.previewBadgeText, { color: album.accent }]}>简约</Text>
-                </View>
-                <View style={[styles.previewBadge, { backgroundColor: album.accent + '22' }]}> 
-                  <Text style={[styles.previewBadgeText, { color: album.accent }]}>温馨</Text>
-                </View>
-                <View style={[styles.previewBadge, { backgroundColor: album.accent + '22' }]}> 
-                  <Text style={[styles.previewBadgeText, { color: album.accent }]}>舒适</Text>
-                </View>
+              
+              {/* 相册内容页 */}
+              <View style={styles.previewPagesContainer}>
+                {albumEntries.length === 0 ? (
+                  <View style={[styles.previewPage, { backgroundColor: '#fff', borderColor: album.accent + '22', borderWidth: 1 }]}>
+                    <Text style={[styles.previewPageHeading, { color: album.accent }]}>暂无照片</Text>
+                    <Text style={styles.previewPageText}>点击"新增记录"添加宝宝照片</Text>
+                  </View>
+                ) : (
+                  pages.map((page, pageIndex) => (
+                    <View key={pageIndex} style={[styles.previewPage, { backgroundColor: '#fff', borderColor: album.accent + '22', borderWidth: 1 }]}>
+                      <Text style={[styles.previewPageNumber, { color: album.accent }]}>
+                        第 {pageIndex + 1} 页
+                      </Text>
+                      
+                      <View style={[styles[`previewPageLayout_${photosPerPage}`], { marginTop: 12 }]}>
+                        {page.map((entry) => (
+                          <View key={entry.id} style={styles.photoItem}>
+                            {entry.imageUri ? (
+                              <Image source={{ uri: entry.imageUri }} style={styles.photoItemImage} />
+                            ) : (
+                              <View style={styles.photoItemPlaceholder}>
+                                <Text style={styles.photoItemPlaceholderText}>无图</Text>
+                              </View>
+                            )}
+                            <Text style={[styles.photoItemTitle, { color: album.accent }]} numberOfLines={1}>
+                              {entry.title}
+                            </Text>
+                            <Text style={styles.photoItemDate}>{entry.date}</Text>
+                            {entry.note && (
+                              <Text style={styles.photoItemNote} numberOfLines={2}>{entry.note}</Text>
+                            )}
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  ))
+                )}
               </View>
             </View>
           </View>
@@ -412,75 +510,88 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 40,
   },
-  homeCenter: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+  homeContent: {
+    padding: 0,
+    paddingBottom: 40,
   },
-  homePlusButton: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: '#4b2c83',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
+  homeHeader: {
+    backgroundColor: '#f7f4ff',
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+    paddingTop: 32,
   },
-  homePlusText: {
-    color: '#fff',
-    fontSize: 56,
-    fontWeight: '900',
-    lineHeight: 56,
-  },
-  homeTip: {
-    color: '#6d5aa5',
-    fontSize: 16,
-    textAlign: 'center',
-    marginBottom: 18,
+  homeTitle: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: '#4b2c83',
+    marginBottom: 8,
   },
   homeSubtitle: {
     color: '#7d6da9',
     fontSize: 16,
     lineHeight: 24,
-    marginBottom: 20,
-    paddingHorizontal: 20,
+    marginBottom: 0,
   },
-  albumCard: {
-    borderRadius: 20,
-    marginBottom: 16,
-    overflow: 'hidden',
-    shadowColor: '#9277d8',
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+  albumGridContainer: {
+    padding: 16,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  albumImage: {
-    height: 160,
+  albumGridItem: {
+    width: '31%',
+    aspectRatio: 1,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1.5,
+    justifyContent: 'space-between',
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  albumGridPreview: {
+    width: '100%',
+    height: '40%',
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  albumImageLabel: {
-    fontSize: 18,
+  albumGridNumber: {
+    fontSize: 28,
+    fontWeight: '900',
+  },
+  albumGridInfo: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  albumGridTitle: {
+    fontSize: 12,
     fontWeight: '700',
+    marginBottom: 3,
   },
-  albumText: {
-    padding: 18,
+  albumGridSubtitle: {
+    fontSize: 9,
+    color: '#999',
+    lineHeight: 12,
   },
-  albumTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 8,
+  albumGridPlayButton: {
+    borderRadius: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    alignSelf: 'flex-start',
   },
-  albumDescription: {
-    fontSize: 15,
-    color: '#5e4f82',
-    lineHeight: 22,
+  albumGridPlayIcon: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  previewContent: {
+    padding: 20,
+    paddingBottom: 40,
   },
   previewCard: {
     borderRadius: 22,
@@ -491,33 +602,6 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 8 },
     elevation: 7,
-  },
-  previewBanner: {
-    borderRadius: 16,
-    paddingVertical: 22,
-    alignItems: 'center',
-    marginBottom: 18,
-  },
-  previewBannerText: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  previewBody: {
-    marginBottom: 18,
-  },
-  previewDetails: {
-    marginTop: 18,
-  },
-  previewSectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 8,
-    color: '#322f51',
-  },
-  previewText: {
-    fontSize: 15,
-    color: '#5e4f82',
-    lineHeight: 22,
   },
   previewBookWrapper: {
     flexDirection: 'row',
@@ -550,21 +634,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     opacity: 0.9,
   },
-  previewPages: {
+  previewPagesContainer: {
     flex: 1,
     justifyContent: 'space-between',
+    gap: 12,
   },
   previewPage: {
-    borderWidth: 1,
-    borderRadius: 18,
+    borderRadius: 12,
     padding: 14,
     backgroundColor: '#fefeff',
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
+  },
+  previewPageNumber: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   previewPageHeading: {
     fontSize: 14,
@@ -582,20 +664,56 @@ const styles = StyleSheet.create({
     color: '#7d6da9',
     lineHeight: 20,
   },
-  previewBadgeRow: {
+  previewPageLayout_1: {
+    flexDirection: 'column',
+    gap: 12,
+  },
+  previewPageLayout_2: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  previewPageLayout_3: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
-    marginTop: 14,
+    gap: 8,
   },
-  previewBadge: {
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+  photoItem: {
+    flex: 1,
   },
-  previewBadgeText: {
-    fontSize: 13,
-    fontWeight: '700',
+  photoItemImage: {
+    width: '100%',
+    height: 80,
+    borderRadius: 8,
+    marginBottom: 6,
+    resizeMode: 'cover',
+  },
+  photoItemPlaceholder: {
+    width: '100%',
+    height: 80,
+    borderRadius: 8,
+    backgroundColor: '#f0f0f0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  photoItemPlaceholderText: {
+    color: '#999',
+    fontSize: 12,
+  },
+  photoItemTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  photoItemDate: {
+    fontSize: 11,
+    color: '#999',
+    marginBottom: 3,
+  },
+  photoItemNote: {
+    fontSize: 10,
+    color: '#ccc',
+    lineHeight: 13,
   },
   previewAddButton: {
     borderRadius: 16,
@@ -619,6 +737,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 18,
+    paddingHorizontal: 20,
   },
   backButton: {
     width: 36,
