@@ -2,7 +2,7 @@
   "expo": {
     "name": "宝宝成长相册",
     "slug": "baby-growth-timeline",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "platforms": ["ios", "android", "web"],
     "sdkVersion": "49.0.0",
