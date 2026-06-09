@@ -5,6 +5,30 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STORAGE_KEY = 'babyTimelineEntries';
 
+const ALBUMS = [
+  {
+    id: 'moonlight',
+    title: '月光记录册',
+    subtitle: '柔和暖色调，简约留白，温柔记录每一个瞬间。',
+    accent: '#c68fff',
+    background: '#f9eefb',
+  },
+  {
+    id: 'forest',
+    title: '森林日记本',
+    subtitle: '自然木质感，温润配色，让成长更有仪式感。',
+    accent: '#7ca87d',
+    background: '#eef6f0',
+  },
+  {
+    id: 'cloud',
+    title: '云朵相册',
+    subtitle: '轻盈梦幻风，柔雅圆角与温馨布局。',
+    accent: '#6a9bdc',
+    background: '#e9f5ff',
+  },
+];
+
 export default function App() {
   const [entries, setEntries] = useState([]);
   const [title, setTitle] = useState('');
@@ -13,7 +37,10 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [imageUri, setImageUri] = useState(null);
+  const [currentScreen, setCurrentScreen] = useState('home');
+  const [selectedAlbum, setSelectedAlbum] = useState(ALBUMS[0].id);
   const [openMenuEntryId, setOpenMenuEntryId] = useState(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [pendingDeleteEntryId, setPendingDeleteEntryId] = useState(null);
 
   const DateTimePicker = Platform.OS !== 'web' ? require('@react-native-community/datetimepicker').default : null;
@@ -32,34 +59,10 @@ export default function App() {
     }
   }
 
-  function parseDateForSort(dateText) {
-    if (typeof dateText !== 'string') {
-      return NaN;
-    }
-
-    const patterns = [
-      /^(\d{4})-(\d{1,2})-(\d{1,2})$/,
-      /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/,
-      /^(\d{4})年(\d{1,2})月(\d{1,2})日$/,
-      /^(\d{4})(\d{2})(\d{2})$/,
-    ];
-
-    for (const pattern of patterns) {
-      const match = dateText.match(pattern);
-      if (match) {
-        const [, year, month, day] = match;
-        return new Date(Number(year), Number(month) - 1, Number(day)).getTime();
-      }
-    }
-
-    const parsed = Date.parse(dateText);
-    return isNaN(parsed) ? NaN : parsed;
-  }
-
   function sortEntriesByDate(entriesToSort) {
     return [...entriesToSort].sort((a, b) => {
-      const timeA = parseDateForSort(a.date);
-      const timeB = parseDateForSort(b.date);
+      const timeA = new Date(a.date).getTime();
+      const timeB = new Date(b.date).getTime();
 
       if (isNaN(timeA) || isNaN(timeB)) {
         return String(a.date).localeCompare(String(b.date));
@@ -88,47 +91,8 @@ export default function App() {
     }
   }
 
-  async function deleteEntry(entryId) {
-    const updated = entries.filter((item) => item.id !== entryId);
-    await saveEntries(updated);
-  }
-
-  function toggleMenu(entryId) {
-    setOpenMenuEntryId((current) => (current === entryId ? null : entryId));
-  }
-
-  function handleMenuDelete(entryId) {
-    setOpenMenuEntryId(null);
-    setPendingDeleteEntryId(entryId);
-  }
-
-  function closeDeleteConfirm() {
-    setPendingDeleteEntryId(null);
-  }
-
-  function confirmDeleteEntry() {
-    if (!pendingDeleteEntryId) {
-      return;
-    }
-    deleteEntry(pendingDeleteEntryId);
-    setPendingDeleteEntryId(null);
-  }
-
-  function formatEntryDate(dateText) {
-    const time = parseDateForSort(dateText);
-    if (isNaN(time)) {
-      return dateText;
-    }
-    const dateObj = new Date(time);
-    const year = dateObj.getFullYear();
-    const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-    const day = String(dateObj.getDate()).padStart(2, '0');
-    return `${year}年${month}月${day}日`;
-  }
-
   function formatDateValue(dateValue) {
-    const dateString = dateValue instanceof Date ? dateValue.toISOString().slice(0, 10) : String(dateValue);
-    return formatEntryDate(dateString);
+    return dateValue.toISOString().slice(0, 10);
   }
 
   function resetForm() {
@@ -175,87 +139,231 @@ export default function App() {
     }
   }
 
+  function openTimeline() {
+    setCurrentScreen('timeline');
+  }
+
+  function openAlbumPreview(albumId) {
+    setSelectedAlbum(albumId);
+    setCurrentScreen('preview');
+  }
+
+  function openAddRecord() {
+    setCurrentScreen('timeline');
+  }
+
+  function goHome() {
+    setCurrentScreen('home');
+  }
+
+  function toggleMenu(entryId) {
+    setOpenMenuEntryId(openMenuEntryId === entryId ? null : entryId);
+  }
+
+  function handleMenuDelete(entryId) {
+    setPendingDeleteEntryId(entryId);
+    setShowDeleteModal(true);
+    setOpenMenuEntryId(null);
+  }
+
+  function deleteEntry(entryId) {
+    const updated = entries.filter(e => e.id !== entryId);
+    saveEntries(updated);
+  }
+
+  function confirmDeleteEntry() {
+    if (pendingDeleteEntryId) {
+      deleteEntry(pendingDeleteEntryId);
+    }
+    setShowDeleteModal(false);
+    setPendingDeleteEntryId(null);
+  }
+
+  // Home Screen
+  if (currentScreen === 'home') {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={[styles.topBar, { paddingHorizontal: 20 }]}> 
+          <Text style={styles.heading}>宝宝相册</Text>
+        </View>
+
+        <Text style={styles.homeSubtitle}>挑选一个温馨相册样式，开启宝宝成长记录。</Text>
+
+        {ALBUMS.map((album) => (
+          <TouchableOpacity key={album.id} style={[styles.albumCard, { backgroundColor: album.background }]} onPress={() => openAlbumPreview(album.id)}>
+            <View style={[styles.albumImage, { backgroundColor: album.accent + '22' }]}>
+              <Text style={[styles.albumImageLabel, { color: album.accent }]}>封面</Text>
+            </View>
+            <View style={styles.albumText}>
+              <Text style={[styles.albumTitle, { color: album.accent }]}>{album.title}</Text>
+              <Text style={styles.albumDescription}>{album.subtitle}</Text>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    );
+  }
+
+  if (currentScreen === 'preview') {
+    const album = ALBUMS.find((item) => item.id === selectedAlbum) || ALBUMS[0];
+
+    return (
+      <View style={styles.container}>
+        <View style={styles.topBar}>
+          <TouchableOpacity onPress={goHome} style={styles.backButton}>
+            <Text style={styles.backButtonText}>←</Text>
+          </TouchableOpacity>
+          <Text style={styles.heading}>{album.title} 预览</Text>
+          <View style={{ width: 36 }} />
+        </View>
+
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={[styles.previewCard, { backgroundColor: album.background }]}> 
+            <View style={styles.previewBookWrapper}>
+              <View style={[styles.previewCover, { backgroundColor: album.accent, shadowColor: album.accent }]}> 
+                <Text style={styles.previewCoverLabel}>相册封面</Text>
+                <Text style={styles.previewCoverTitle}>{album.title}</Text>
+                <Text style={styles.previewCoverSubtitle}>宝宝成长记</Text>
+              </View>
+              <View style={styles.previewPages}>
+                <View style={[styles.previewPage, { borderColor: album.accent + '66' }]}> 
+                  <Text style={[styles.previewPageHeading, { color: album.accent }]}>第1页</Text>
+                  <Text style={styles.previewPageText}>2026年06月09日 · 第一次相拥</Text>
+                  <Text style={styles.previewPageNote}>温柔的文字与留白结合，呈现真实相册内页的纸张质感。</Text>
+                </View>
+                <View style={[styles.previewPage, { borderColor: album.accent + '66', backgroundColor: '#ffffff' }]}> 
+                  <Text style={[styles.previewPageHeading, { color: album.accent }]}>第2页</Text>
+                  <Text style={styles.previewPageText}>小脚丫、暖阳午后、宝宝第一次微笑。</Text>
+                  <Text style={styles.previewPageNote}>内页设计简约且层次分明，适合记录每一个温馨瞬间。</Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.previewDetails}>
+              <Text style={styles.previewSectionTitle}>真实相册质感</Text>
+              <Text style={styles.previewText}>封面与内页双重展示，模拟相册翻阅体验，整体风格简洁大方，温馨而有质感。</Text>
+              <View style={styles.previewBadgeRow}>
+                <View style={[styles.previewBadge, { backgroundColor: album.accent + '22' }]}> 
+                  <Text style={[styles.previewBadgeText, { color: album.accent }]}>简约</Text>
+                </View>
+                <View style={[styles.previewBadge, { backgroundColor: album.accent + '22' }]}> 
+                  <Text style={[styles.previewBadgeText, { color: album.accent }]}>温馨</Text>
+                </View>
+                <View style={[styles.previewBadge, { backgroundColor: album.accent + '22' }]}> 
+                  <Text style={[styles.previewBadgeText, { color: album.accent }]}>舒适</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          <TouchableOpacity style={[styles.previewAddButton, { backgroundColor: album.accent }]} onPress={openAddRecord}>
+            <Text style={styles.previewAddButtonText}>+ 新增记录</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // Timeline Screen
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>宝宝成长timeline</Text>
+    <>
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={styles.topBar}>
+          <TouchableOpacity onPress={goHome} style={styles.backButton}>
+            <Text style={styles.backButtonText}>←</Text>
+          </TouchableOpacity>
+          <Text style={styles.heading}>宝宝成长记录</Text>
+          <View style={{ width: 36 }} />
+        </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>添加成长记录</Text>
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>添加成长记录</Text>
 
-        {Platform.OS === 'web' ? (
+          {Platform.OS === 'web' ? (
+            <TextInput
+              style={styles.input}
+              placeholder="请选择日期（YYYY-MM-DD）"
+              value={date}
+              onChangeText={setDate}
+            />
+          ) : (
+            <>
+              <TouchableOpacity style={[styles.input, styles.datePickerButton]} onPress={() => setShowDatePicker(true)}>
+                <Text style={[styles.datePickerButtonText, !date && styles.datePlaceholder]}>
+                  {date || '请选择日期'}
+                </Text>
+              </TouchableOpacity>
+              {showDatePicker && DateTimePicker && (
+                <DateTimePicker
+                  value={selectedDate}
+                  mode="date"
+                  display={Platform.OS === 'ios' ? 'spinner' : 'calendar'}
+                  onChange={(event, selected) => {
+                    if (event.type === 'dismissed') {
+                      setShowDatePicker(false);
+                      return;
+                    }
+                    const currentDate = selected || selectedDate;
+                    setSelectedDate(currentDate);
+                    setDate(formatDateValue(currentDate));
+                    if (Platform.OS !== 'ios') {
+                      setShowDatePicker(false);
+                    }
+                  }}
+                />
+              )}
+            </>
+          )}
           <TextInput
             style={styles.input}
-            placeholder="请选择日期（YYYY-MM-DD）"
-            value={date}
-            onChangeText={setDate}
+            placeholder="标题，例如 第一次翻身"
+            value={title}
+            onChangeText={setTitle}
           />
-        ) : (
-          <>
-            <TouchableOpacity style={[styles.input, styles.datePickerButton]} onPress={() => setShowDatePicker(true)}>
-              <Text style={[styles.datePickerButtonText, !date && styles.datePlaceholder]}>
-                {date || '请选择日期'}
-              </Text>
-            </TouchableOpacity>
-            {showDatePicker && DateTimePicker && (
-              <DateTimePicker
-                value={selectedDate}
-                mode="date"
-                display={Platform.OS === 'ios' ? 'spinner' : 'calendar'}
-                onChange={(event, selected) => {
-                  if (event.type === 'dismissed') {
-                    setShowDatePicker(false);
-                    return;
-                  }
-                  const currentDate = selected || selectedDate;
-                  setSelectedDate(currentDate);
-                  setDate(formatDateValue(currentDate));
-                  if (Platform.OS !== 'ios') {
-                    setShowDatePicker(false);
-                  }
-                }}
-              />
-            )}
-          </>
-        )}
-        <TextInput
-          style={styles.input}
-          placeholder="标题，例如 第一次翻身"
-          value={title}
-          onChangeText={setTitle}
-        />
-        <TextInput
-          style={[styles.input, styles.multiline]}
-          placeholder="记录说明（可选）"
-          multiline
-          value={note}
-          onChangeText={setNote}
-        />
+          <TextInput
+            style={[styles.input, styles.multiline]}
+            placeholder="记录说明（可选）"
+            multiline
+            value={note}
+            onChangeText={setNote}
+          />
 
-        <TouchableOpacity style={styles.photoButton} onPress={pickImage}>
-          <Text style={styles.photoButtonText}>{imageUri ? '已选择照片，点击可替换' : '选择宝宝照片'}</Text>
-        </TouchableOpacity>
+          <TouchableOpacity style={styles.photoButton} onPress={pickImage}>
+            <Text style={styles.photoButtonText}>{imageUri ? '已选择照片，点击可替换' : '选择宝宝照片'}</Text>
+          </TouchableOpacity>
 
-        {imageUri ? <Image source={{ uri: imageUri }} style={styles.previewImage} /> : null}
+          {imageUri ? <Image source={{ uri: imageUri }} style={styles.previewImage} /> : null}
 
-        <TouchableOpacity style={styles.addButton} onPress={addEntry}>
-          <Text style={styles.addButtonText}>保存记录</Text>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity style={styles.addButton} onPress={addEntry}>
+            <Text style={styles.addButtonText}>保存记录</Text>
+          </TouchableOpacity>
+        </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>成长时间线</Text>
-        {entries.length === 0 ? (
-          <Text style={styles.emptyText}>暂无记录，添加宝宝第一个美好瞬间吧。</Text>
-        ) : (
-          entries.map((entry) => (
-            <View key={entry.id} style={styles.entryCard}>
-              <View style={styles.entryHeader}>
-                <View>
-                  <Text style={styles.entryDate}>{formatEntryDate(entry.date)}</Text>
-                  <Text style={styles.entryTitle}>{entry.title}</Text>
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>成长时间线</Text>
+          {entries.length === 0 ? (
+            <Text style={styles.emptyText}>暂无记录，添加宝宝第一个美好瞬间吧。</Text>
+          ) : (
+            entries.map((entry) => (
+              <View key={entry.id} style={[styles.entryCard, styles.cardRow]}>
+                <View style={styles.thumbnailWrap}>
+                  {entry.imageUri ? (
+                    <Image source={{ uri: entry.imageUri }} style={styles.thumbnail} />
+                  ) : (
+                    <View style={styles.thumbnailPlaceholder}>
+                      <Text style={styles.thumbnailPlaceholderText}>无图</Text>
+                    </View>
+                  )}
                 </View>
-                <View style={styles.entryActions}>
-                  <TouchableOpacity style={styles.moreButton} onPress={() => toggleMenu(entry.id)}>
+
+                <View style={styles.entryContent}>
+                  <Text style={styles.entryDate}>{entry.date}</Text>
+                  <Text style={styles.entryTitle}>{entry.title}</Text>
+                  {entry.note ? <Text numberOfLines={3} style={styles.entryNote}>{entry.note}</Text> : null}
+                </View>
+
+                <View style={styles.entryActionWrap}>
+                  <TouchableOpacity style={styles.moreButtonSmall} onPress={() => toggleMenu(entry.id)}>
                     <Text style={styles.moreButtonText}>...</Text>
                   </TouchableOpacity>
                   {openMenuEntryId === entry.id ? (
@@ -267,29 +375,31 @@ export default function App() {
                   ) : null}
                 </View>
               </View>
-              {entry.imageUri ? <Image source={{ uri: entry.imageUri }} style={styles.entryImage} /> : null}
-              {entry.note ? <Text style={styles.entryNote}>{entry.note}</Text> : null}
-            </View>
-          ))
-        )}
-        <Modal visible={pendingDeleteEntryId !== null} transparent animationType="fade" onRequestClose={closeDeleteConfirm}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>删除确认</Text>
-              <Text style={styles.modalMessage}>确定要删除这条成长记录吗？</Text>
-              <View style={styles.modalActions}>
-                <TouchableOpacity style={[styles.modalButton, styles.modalCancelButton]} onPress={closeDeleteConfirm}>
-                  <Text style={styles.modalCancelText}>取消</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.modalButton, styles.modalDeleteButton]} onPress={confirmDeleteEntry}>
-                  <Text style={styles.modalDeleteText}>删除</Text>
-                </TouchableOpacity>
-              </View>
+            ))
+          )}
+        </View>
+      </ScrollView>
+
+      <Modal transparent visible={showDeleteModal} animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.deleteConfirmModal}>
+            <Text style={styles.modalTitle}>确认删除</Text>
+            <Text style={styles.modalMessage}>删除后无法恢复，确定要删除这条记录吗？</Text>
+            <View style={styles.modalButtonGroup}>
+              <TouchableOpacity style={[styles.modalButton, styles.cancelButton]} onPress={() => {
+                setShowDeleteModal(false);
+                setPendingDeleteEntryId(null);
+              }}>
+                <Text style={styles.cancelButtonText}>取消</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.modalButton, styles.confirmButton]} onPress={confirmDeleteEntry}>
+                <Text style={styles.confirmButtonText}>删除</Text>
+              </TouchableOpacity>
             </View>
           </View>
-        </Modal>
-      </View>
-    </ScrollView>
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -302,12 +412,223 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 40,
   },
+  homeCenter: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  homePlusButton: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: '#4b2c83',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
+  },
+  homePlusText: {
+    color: '#fff',
+    fontSize: 56,
+    fontWeight: '900',
+    lineHeight: 56,
+  },
+  homeTip: {
+    color: '#6d5aa5',
+    fontSize: 16,
+    textAlign: 'center',
+    marginBottom: 18,
+  },
+  homeSubtitle: {
+    color: '#7d6da9',
+    fontSize: 16,
+    lineHeight: 24,
+    marginBottom: 20,
+    paddingHorizontal: 20,
+  },
+  albumCard: {
+    borderRadius: 20,
+    marginBottom: 16,
+    overflow: 'hidden',
+    shadowColor: '#9277d8',
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+  albumImage: {
+    height: 160,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  albumImageLabel: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  albumText: {
+    padding: 18,
+  },
+  albumTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  albumDescription: {
+    fontSize: 15,
+    color: '#5e4f82',
+    lineHeight: 22,
+  },
+  previewCard: {
+    borderRadius: 22,
+    padding: 20,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 7,
+  },
+  previewBanner: {
+    borderRadius: 16,
+    paddingVertical: 22,
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  previewBannerText: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  previewBody: {
+    marginBottom: 18,
+  },
+  previewDetails: {
+    marginTop: 18,
+  },
+  previewSectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 8,
+    color: '#322f51',
+  },
+  previewText: {
+    fontSize: 15,
+    color: '#5e4f82',
+    lineHeight: 22,
+  },
+  previewBookWrapper: {
+    flexDirection: 'row',
+    gap: 16,
+    marginBottom: 20,
+  },
+  previewCover: {
+    width: 130,
+    borderRadius: 22,
+    padding: 16,
+    justifyContent: 'center',
+    shadowOpacity: 0.2,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 10,
+  },
+  previewCoverLabel: {
+    color: '#fff',
+    fontSize: 12,
+    marginBottom: 10,
+  },
+  previewCoverTitle: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: 6,
+  },
+  previewCoverSubtitle: {
+    color: '#fff',
+    fontSize: 13,
+    opacity: 0.9,
+  },
+  previewPages: {
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  previewPage: {
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 14,
+    backgroundColor: '#fefeff',
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
+  },
+  previewPageHeading: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  previewPageText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#423f5e',
+    marginBottom: 6,
+  },
+  previewPageNote: {
+    fontSize: 13,
+    color: '#7d6da9',
+    lineHeight: 20,
+  },
+  previewBadgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 14,
+  },
+  previewBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  previewBadgeText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  previewAddButton: {
+    borderRadius: 16,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  previewAddButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
+  },
   heading: {
     fontSize: 28,
     fontWeight: '700',
     color: '#4b2c83',
     marginBottom: 20,
     textAlign: 'center',
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 18,
+  },
+  backButton: {
+    width: 36,
+    height: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backButtonText: {
+    fontSize: 18,
+    color: '#4b2c83',
   },
   card: {
     backgroundColor: '#ffffff',
@@ -362,31 +683,6 @@ const styles = StyleSheet.create({
   datePlaceholder: {
     color: '#999',
   },
-  moreButton: {
-    backgroundColor: '#ebe6f8',
-    borderRadius: 16,
-    width: 36,
-    height: 36,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  moreButtonText: {
-    fontSize: 20,
-    color: '#4b2c83',
-    fontWeight: '700',
-  },
-  deleteButton: {
-    backgroundColor: '#f25454',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    alignSelf: 'flex-start',
-  },
-  deleteButtonText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 13,
-  },
   addButton: {
     backgroundColor: '#4b2c83',
     borderRadius: 12,
@@ -417,125 +713,151 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     backgroundColor: '#f3efff',
     borderRadius: 14,
-    overflow: 'visible',
   },
-  entryHeader: {
-    marginBottom: 10,
+  cardRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    position: 'relative',
-    zIndex: 99,
+    padding: 12,
   },
-  entryActions: {
+  thumbnailWrap: {
+    width: 80,
+    height: 80,
+    marginRight: 12,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#ece8fb',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  thumbnail: {
+    width: 80,
+    height: 80,
+    resizeMode: 'cover',
+  },
+  thumbnailPlaceholder: {
+    width: 80,
+    height: 80,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  thumbnailPlaceholderText: {
+    color: '#7d6da9',
+    fontSize: 12,
+  },
+  entryContent: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  entryDate: {
+    fontSize: 13,
+    color: '#8f6ae4',
+    marginBottom: 4,
+  },
+  entryTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#321f6f',
+    marginBottom: 4,
+  },
+  entryNote: {
+    fontSize: 14,
+    color: '#7d6da9',
+    lineHeight: 18,
+  },
+  entryActionWrap: {
+    width: 44,
     alignItems: 'flex-end',
-    position: 'relative',
-    zIndex: 99,
+  },
+  moreButtonSmall: {
+    backgroundColor: '#ebe6f8',
+    borderRadius: 12,
+    width: 36,
+    height: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  moreButtonText: {
+    fontSize: 18,
+    color: '#8f6ae4',
+    fontWeight: 'bold',
   },
   menuOverlay: {
     position: 'absolute',
-    top: 42,
+    top: 36,
     right: 0,
-    width: 110,
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#e0d7f8',
+    backgroundColor: '#fff',
+    borderRadius: 8,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 16,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
     zIndex: 999,
   },
   menuItem: {
     paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
+    minWidth: 80,
   },
   menuItemText: {
-    color: '#d9382c',
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    color: '#d32f2f',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
-    zIndex: 1000,
   },
-  modalContent: {
-    width: '100%',
-    maxWidth: 320,
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
-    padding: 22,
+  deleteConfirmModal: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 24,
+    minWidth: 280,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    elevation: 20,
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: '#321f6f',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   modalMessage: {
     fontSize: 15,
-    color: '#4b4274',
-    marginBottom: 22,
-    lineHeight: 22,
+    color: '#7d6da9',
+    marginBottom: 20,
+    lineHeight: 20,
   },
-  modalActions: {
+  modalButtonGroup: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
+    gap: 10,
   },
   modalButton: {
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: 8,
+    minWidth: 80,
     alignItems: 'center',
   },
-  modalCancelButton: {
-    backgroundColor: '#f3efff',
-    marginRight: 10,
+  cancelButton: {
+    backgroundColor: '#f0ecf8',
   },
-  modalDeleteButton: {
-    backgroundColor: '#d9382c',
-  },
-  modalCancelText: {
-    color: '#4b4274',
+  cancelButtonText: {
     fontSize: 15,
-    fontWeight: '700',
-  },
-  modalDeleteText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  entryDate: {
-    fontSize: 13,
-    color: '#6d5aa5',
-    marginBottom: 4,
-  },
-  entryTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#321f6f',
   },
-  entryImage: {
-    width: '100%',
-    height: 180,
-    borderRadius: 14,
-    marginBottom: 10,
+  confirmButton: {
+    backgroundColor: '#d32f2f',
   },
-  entryNote: {
-    color: '#4b4274',
+  confirmButtonText: {
     fontSize: 15,
-    lineHeight: 22,
+    fontWeight: '600',
+    color: '#fff',
   },
 });
