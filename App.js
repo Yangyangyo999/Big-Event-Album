@@ -126,7 +126,21 @@ export default function App() {
     try {
       const raw = await AsyncStorage.getItem(STORAGE_KEY);
       const saved = raw ? JSON.parse(raw) : [];
-      setEntries(sortEntriesByDate(saved));
+      if (!saved || saved.length === 0) {
+        // 初始化样例条目，包含远程示意图片（用于本地预览）
+        const sampleSeeds = ['a1','b2','c3','d4','e5','f6'];
+        const sample = sampleSeeds.slice(0,6).map((s, i) => ({
+          id: `sample_${i+1}`,
+          title: `示例 ${i+1}`,
+          note: '这是示意说明，用于预览相册布局。',
+          date: new Date(Date.now() - (6 - i) * 86400000).toISOString().slice(0,10),
+          imageUri: `https://picsum.photos/seed/${s}/800/600`,
+        }));
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(sample));
+        setEntries(sortEntriesByDate(sample));
+      } else {
+        setEntries(sortEntriesByDate(saved));
+      }
     } catch (error) {
       console.error('加载记录失败', error);
     }
@@ -208,29 +222,26 @@ export default function App() {
   }
 
   function toggleMenu(entryId) {
-    setOpenMenuEntryId(openMenuEntryId === entryId ? null : entryId);
+    setOpenMenuEntryId((prev) => (prev === entryId ? null : entryId));
   }
 
   function handleMenuDelete(entryId) {
+    setOpenMenuEntryId(null);
     setPendingDeleteEntryId(entryId);
     setShowDeleteModal(true);
-    setOpenMenuEntryId(null);
   }
 
-  function deleteEntry(entryId) {
-    const updated = entries.filter(e => e.id !== entryId);
-    saveEntries(updated);
-  }
-
-  function confirmDeleteEntry() {
-    if (pendingDeleteEntryId) {
-      deleteEntry(pendingDeleteEntryId);
+  async function confirmDeleteEntry() {
+    if (!pendingDeleteEntryId) {
+      setShowDeleteModal(false);
+      return;
     }
-    setShowDeleteModal(false);
+    const updated = entries.filter((e) => e.id !== pendingDeleteEntryId);
+    await saveEntries(updated);
     setPendingDeleteEntryId(null);
+    setShowDeleteModal(false);
   }
 
-  // Home Screen
   if (currentScreen === 'home') {
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.homeContent}>
@@ -239,35 +250,41 @@ export default function App() {
           <Text style={styles.homeSubtitle}>挑选一个温馨相册样式，开启宝宝成长记录。</Text>
         </View>
 
-        <View style={styles.albumGridContainer}>
+        <View style={styles.albumList}>
           {ALBUMS.map((album, index) => (
-            <TouchableOpacity 
-              key={album.id} 
-              style={[styles.albumGridItem, { backgroundColor: album.background, borderColor: album.accent }]}
-              onPress={() => openAlbumPreview(album.id)}
-            >
-              <View style={[styles.albumGridPreview, { backgroundColor: album.accent + '15' }]}>
-                <Text style={[styles.albumGridNumber, { color: album.accent }]}>
-                  {String(index + 1).padStart(2, '0')}
-                </Text>
+            <TouchableOpacity key={album.id} style={[styles.albumListItem, { backgroundColor: '#fff' }]} onPress={() => openAlbumPreview(album.id)}>
+              <View style={[styles.albumListImage, { backgroundColor: album.background }]}> 
+                <View style={[styles.albumListImageInner, { backgroundColor: album.accent + '14', justifyContent: 'center', alignItems: 'center' }]}>
+                  <Text style={[styles.albumListImageLabel, { color: album.accent }]}>{String(index + 1).padStart(2, '0')}</Text>
+                </View>
               </View>
-              <View style={styles.albumGridInfo}>
-                <Text style={[styles.albumGridTitle, { color: album.accent }]}>{album.title}</Text>
-                <Text style={styles.albumGridSubtitle}>{album.subtitle}</Text>
+
+              <View style={styles.albumListInfo}>
+                <View style={styles.albumListHeaderRow}>
+                  <Text style={[styles.albumListTitle, { color: '#222' }]}>{album.title}</Text>
+                </View>
+                <Text style={styles.albumListSubtitle}>{album.subtitle}</Text>
+
+                <View style={styles.albumThumbRow}>
+                  {entries.slice(-3).map((e) => (
+                    <View key={e.id} style={styles.albumThumbWrap}>
+                      {e.imageUri ? (
+                        <Image source={{ uri: e.imageUri }} style={styles.albumThumb} />
+                      ) : (
+                        <View style={[styles.albumThumb, { backgroundColor: '#eee', justifyContent: 'center', alignItems: 'center' }]}>
+                          <Text style={{ color: '#999', fontSize: 10 }}>无图</Text>
+                        </View>
+                      )}
+                    </View>
+                  ))}
+                </View>
               </View>
-              <TouchableOpacity 
-                style={[styles.albumGridPlayButton, { backgroundColor: album.accent }]}
-                onPress={() => openAlbumPreview(album.id)}
-              >
-                <Text style={styles.albumGridPlayIcon}>▶</Text>
-              </TouchableOpacity>
             </TouchableOpacity>
           ))}
         </View>
       </ScrollView>
     );
   }
-
   if (currentScreen === 'preview') {
     const album = ALBUMS.find((item) => item.id === selectedAlbum) || ALBUMS[0];
     
