@@ -12,7 +12,7 @@ const ALBUMS = [
     subtitle: '简洁大气、简洁明亮',
     accent: '#5a5a5a',
     background: '#f5f5f5',
-    layoutType: 'minimalist', // 清爽简约布局
+    layoutType: 'minimalist',
   },
   {
     id: 'literary',
@@ -41,7 +41,7 @@ const ALBUMS = [
   {
     id: 'retro',
     title: '复古相册风',
-    subtitle: '复古典雅、古色古韵',
+    subtitle: '复古典雅、怀旧质感',
     accent: '#6b4423',
     background: '#f2e8d8',
     layoutType: 'retro',
@@ -714,6 +714,84 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#ccc',
     lineHeight: 13,
+  },
+  /* new home list styles */
+  albumList: {
+    paddingHorizontal: 12,
+    paddingBottom: 40,
+  },
+  albumListItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 12,
+    marginVertical: 8,
+    marginHorizontal: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  albumListImage: {
+    width: '42%',
+    height: 120,
+    borderRadius: 10,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  albumListImageInner: {
+    width: '92%',
+    height: '86%',
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  albumListImageLabel: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  albumListInfo: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  albumListHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  albumListIndex: {
+    fontSize: 14,
+    fontWeight: '900',
+    marginRight: 8,
+  },
+  albumListTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  albumListSubtitle: {
+    color: '#7d6da9',
+    fontSize: 13,
+    marginBottom: 10,
+  },
+  albumThumbRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  albumThumbWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 6,
+    overflow: 'hidden',
+    backgroundColor: '#fafafa',
+  },
+  albumThumb: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
   },
   previewAddButton: {
     borderRadius: 16,
